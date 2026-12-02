@@ -120,7 +120,8 @@ function Recommendations() {
               </div>
               <h1 style={styles.title}>Recommended For You</h1>
               <p style={styles.subtitle}>
-                Based on your watch history and ratings.
+                Based on your watch history and ratings
+                {!loading && movies.some((m) => m.aiEnhanced) ? ", re-ranked by Gemini." : "."}
                 {!loading && movies.length > 0 && (
                   <span style={styles.countChip}>{movies.length} titles</span>
                 )}
@@ -192,27 +193,12 @@ function Recommendations() {
                     <p className="rec-title" style={styles.titleText}>
                       {title}
                     </p>
-                    {movie.year && <p style={styles.yearText}>{movie.year}</p>}
-                    {movie.confidence && (
-                      <p style={styles.confidenceText}>
-                        {Math.round(movie.confidence * 100)}% taste match
-                        {movie.aiEnhanced && (
-                          <span style={styles.aiChip}>
-                            {movie.aiProvider === "gemini" ? "Gemini refined" : "AI refined"}
-                          </span>
-                        )}
-                      </p>
-                    )}
-                    {movie.reasons?.length > 0 && (
-                      <div style={styles.reasonWrap}>
-                        {movie.reasons.slice(0, 2).map((reason) => (
-                          <span key={reason} style={styles.reasonPill}>
-                            {reason}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <p style={styles.moviePageText}>Movie Page</p>
+                    <p style={styles.metaText}>
+                      {[movie.year, movie.confidence ? `${Math.round(movie.confidence * 100)}% match` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {movie.reasons?.[0] && <p style={styles.reasonText}>{movie.reasons[0]}</p>}
                   </Link>
                 );
               })}
@@ -413,8 +399,9 @@ const styles = {
   },
   grid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(156px, 1fr))",
-    gap: 24,
+    gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+    columnGap: 28,
+    rowGap: 44,
   },
   card: {
     display: "block",
@@ -432,60 +419,29 @@ const styles = {
     transition: "box-shadow 0.2s, border-color 0.2s",
   },
   titleText: {
-    marginTop: 10,
-    fontSize: 13,
-    fontWeight: 600,
+    marginTop: 12,
+    fontSize: 17,
+    fontWeight: 500,
     color: "#f5f0e8",
     fontFamily: "'Cormorant Garamond', serif",
-    lineHeight: 1.3,
+    lineHeight: 1.25,
   },
-  yearText: {
+  metaText: {
     marginTop: 4,
-    fontSize: 10,
-    color: "rgba(212,175,55,0.6)",
-    fontFamily: "'DM Mono', monospace",
-  },
-  moviePageText: {
-    marginTop: 7,
-    fontSize: 10,
-    color: "#d4af37",
-    fontFamily: "'DM Mono', monospace",
-    fontWeight: 700,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-  },
-  confidenceText: {
-    marginTop: 7,
     fontSize: 11,
-    color: "rgba(245,240,232,0.72)",
+    color: "rgba(212,175,55,0.75)",
     fontFamily: "'DM Mono', monospace",
-    fontWeight: 700,
+    letterSpacing: "0.04em",
   },
-  aiChip: {
-    display: "inline-flex",
-    marginLeft: 7,
-    border: "1px solid rgba(120,180,255,0.35)",
-    borderRadius: 999,
-    color: "#9fc8ff",
-    fontSize: 9,
-    padding: "2px 6px",
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
-  },
-  reasonWrap: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 8,
-  },
-  reasonPill: {
-    border: "1px solid rgba(212,175,55,0.22)",
-    borderRadius: 999,
-    color: "rgba(212,175,55,0.78)",
-    fontFamily: "'DM Mono', monospace",
-    fontSize: 9,
-    lineHeight: 1.3,
-    padding: "4px 7px",
+  reasonText: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 1.45,
+    color: "rgba(245,240,232,0.55)",
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
   },
 };
 
