@@ -159,7 +159,7 @@ function Recommendations() {
 
           {!loading && !error && movies.length === 0 && (
             <div style={styles.emptyState}>
-              <div style={styles.emptyIcon}>🎬</div>
+              
               <h2 style={styles.emptyTitle}>No recommendations yet</h2>
               <p style={styles.emptyBody}>
                 Log more movies or shows to get personalised suggestions.

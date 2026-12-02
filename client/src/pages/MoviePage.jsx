@@ -323,7 +323,7 @@ function MoviePage() {
               <div className="mt-6 grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <ScoreCard label="MyPOV Rating" value={avgRating === "N/A" ? "N/A" : `${avgRating}/10`} detail={`${starString(avgRating) || "–"} · ${reviewCount} logs`} />
                 <ScoreCard label="OMDb Rating" value={omdbRating} detail={`${formatCount(omdbVotes)} votes`} />
-                <ScoreCard label="Likes" value={likeCount} detail="Community love" />
+                <ScoreCard label="Likes" value={likeCount} detail="On reviews" />
                 <ScoreCard label="Language" value={language.toUpperCase()} detail="Original audio" />
               </div>
 
@@ -357,7 +357,6 @@ function MoviePage() {
                     href="#trailer-room"
                     className="cinema-btn-primary"
                   >
-                    <span aria-hidden="true">PLAY</span>
                     Watch Trailer
                   </a>
                 )}
@@ -476,8 +475,8 @@ function MoviePage() {
                             <span className="absolute left-3 top-3 rounded-full bg-[#d4af37] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#07060a]">
                               {video.type || "Video"}
                             </span>
-                            <span className="absolute inset-0 grid place-items-center text-3xl text-white drop-shadow-lg">
-                              PLAY
+                            <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                              <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="21" fill="rgba(7,6,10,0.6)" stroke="rgba(245,240,232,0.7)" /><path d="M18 14l12 8-12 8z" fill="#f5f0e8" /></svg>
                             </span>
                           </div>
                           <p className="mt-3 line-clamp-2 font-mono text-xs font-semibold leading-5 text-[#f5f0e8]">
@@ -584,5 +583,5 @@ function formatCount(count) {
   return String(count);
 }
 
-// ✅ CRITICAL: default export
+// Default export
 export default MoviePage;

@@ -58,7 +58,7 @@ export default function Watchlist(){
           <div className="lib-filter">
             <button type="button" className="lib-chip" aria-pressed={sort === "added"} onClick={() => setSort("added")}>Recently added</button>
             <button type="button" className="lib-chip" aria-pressed={sort === "title"} onClick={() => setSort("title")}>A–Z</button>
-            <button type="button" className="lib-chip" onClick={shuffle}>🎲 Pick one for me</button>
+            <button type="button" className="lib-chip" onClick={shuffle}>Surprise me</button>
           </div>
         )}
 

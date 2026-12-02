@@ -215,7 +215,7 @@ function Dashboard() {
             </div>
             <div className="glass-card p-6">
               <p className="stat-label">Average Rating</p>
-              <p className="stat-number">⭐ {stats.avg}</p>
+              <p className="stat-number">{stats.avg}<span style={{ fontSize: "1rem", opacity: 0.6 }}>/10</span></p>
             </div>
           </div>
 
@@ -233,7 +233,7 @@ function Dashboard() {
                   const percentage = maxCount ? (count / maxCount) * 100 : 0;
                   return (
                     <div key={rating} className="flex items-center gap-4">
-                      <span className="font-mono text-sm text-[#d4af37] w-10">⭐ {rating}</span>
+                      <span className="font-mono text-sm text-[#d4af37] w-10">{rating}/10</span>
                       <div className="flex-1 rating-bar-bg">
                         <div
                           className="rating-bar-fill"

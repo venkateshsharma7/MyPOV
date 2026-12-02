@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
 import Navbar from "./components/Navbar"
-import Splash from "./components/Splash"
 
 // Each page is its own chunk, so the first visit only downloads what it shows.
 const Home = lazy(() => import("./pages/Home"))
@@ -91,7 +90,6 @@ export function AppRoutes(){
 function App(){
   return (
     <BrowserRouter>
-      <Splash />
       <Navbar />
       <AppRoutes />
     </BrowserRouter>

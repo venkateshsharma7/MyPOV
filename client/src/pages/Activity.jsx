@@ -14,12 +14,12 @@ const BACKDROP_SIZE = "w300";   // for larger previews if needed
 const ACTIVITY_CONFIG = {
   log: { icon: "Film", label: "logged", color: "#d4af37" },
   pov: { icon: "POV", label: "shared a POV on", color: "#d4af37" },
-  review: { icon: "✍️", label: "wrote a review", color: "#d4af37" },
-  rating: { icon: "⭐", label: "rated", color: "#d4af37" },
-  like: { icon: "❤️", label: "liked", color: "#e05050" },
-  comment: { icon: "💬", label: "commented on", color: "#60a0e0" },
-  follow: { icon: "➕", label: "started following", color: "#70c070" },
-  watchlist: { icon: "📋", label: "added to watchlist", color: "#d4af37" },
+  review: { icon: "Review", label: "wrote a review", color: "#d4af37" },
+  rating: { icon: "Rated", label: "rated", color: "#d4af37" },
+  like: { icon: "Like", label: "liked", color: "#e05050" },
+  comment: { icon: "Comment", label: "commented on", color: "#60a0e0" },
+  follow: { icon: "Follow", label: "started following", color: "#70c070" },
+  watchlist: { icon: "List", label: "added to watchlist", color: "#d4af37" },
 };
 
 // Helper: get image URL from TMDB or full URL
@@ -263,14 +263,14 @@ function Activity() {
                         onClick={() => handleLike(activity._id, activity.liked)}
                         className={`like-button flex items-center gap-1 ${activity.liked ? "text-[#d4af37]" : "text-gray-500"}`}
                       >
-                        {activity.liked ? "❤️ Liked" : "🤍 Like"}
+                        {activity.liked ? "Liked" : "Like"}
                         <span className="text-xs">{activity.likeCount || 0}</span>
                       </button>
                       <Link
                         to={`/post/${activity.entryId}`}
                         className="like-button text-gray-500 hover:text-[#d4af37]"
                       >
-                        💬 Discuss
+                        Discuss
                       </Link>
                       <span className="text-[10px] font-mono text-[rgba(212,175,55,0.4)]">
                         {new Date(activity.createdAt).toLocaleString()}
@@ -311,7 +311,7 @@ function Activity() {
 
           {!hasMore && activities.length > 0 && (
             <p className="text-center text-[rgba(212,175,55,0.4)] font-mono text-xs mt-10">
-              ✦ End of the reel ✦
+              End of activity
             </p>
           )}
         </div>

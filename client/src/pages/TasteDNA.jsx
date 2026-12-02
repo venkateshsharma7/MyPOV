@@ -305,7 +305,7 @@ function TasteDNA() {
                 Average Rating
               </p>
               <p className="text-2xl font-semibold text-yellow-400">
-                ⭐ {profile.stats.avgRating}
+                {profile.stats.avgRating}/10
               </p>
             </div>
           </div>

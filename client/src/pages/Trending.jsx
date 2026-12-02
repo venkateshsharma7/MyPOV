@@ -299,7 +299,7 @@ function DeltaBadge({ delta }) {
 function EmptyState() {
   return (
     <div style={styles.emptyState}>
-      <div style={styles.emptyIcon}>🎬</div>
+      
       <h2 style={styles.emptyTitle}>No trending titles yet</h2>
       <p style={styles.emptyBody}>Once reviews start rolling in, the most active titles will chart here.</p>
     </div>

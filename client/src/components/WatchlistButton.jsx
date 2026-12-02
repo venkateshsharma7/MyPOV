@@ -50,18 +50,10 @@ export default function WatchlistButton({ film, className = "" }){
         onClick={toggle}
         disabled={busy}
         aria-pressed={Boolean(itemId)}
-        className={className}
-        style={{
-          padding: "8px 14px",
-          borderRadius: 999,
-          border: "1px solid rgba(212,175,55,0.5)",
-          background: itemId ? "rgba(212,175,55,0.18)" : "transparent",
-          color: "#f5f0e8",
-          fontSize: 13,
-          cursor: busy ? "wait" : "pointer",
-        }}
+        className={className || "cinema-btn-outline"}
+        style={itemId ? { background: "rgba(212,175,55,0.16)", borderColor: "#d4af37" } : undefined}
       >
-        {itemId ? "✓ On your watchlist" : "+ Watchlist"}
+        {itemId ? "✓ In watchlist" : "+ Watchlist"}
       </button>
       {error && <span role="alert" style={{ color: "#f87171", fontSize: 12 }}>{error}</span>}
     </span>

@@ -34,6 +34,18 @@ async function getRequestUser(req) {
   }
 }
 
+/** Gives entries saved without TMDB art the backdrop / high-res poster. Fire-and-forget. */
+function backfillArtwork(tmdbId, details) {
+  const jobs = [];
+  if (details.backdrop) {
+    jobs.push(Entry.updateMany({ tmdbId, $or: [{ backdrop: null }, { backdrop: "" }] }, { $set: { backdrop: details.backdrop } }));
+  }
+  if (details.poster?.startsWith("https://image.tmdb.org/")) {
+    jobs.push(Entry.updateMany({ tmdbId, poster: { $not: /^https:\/\/image\.tmdb\.org\// } }, { $set: { poster: details.poster } }));
+  }
+  Promise.all(jobs).catch((err) => console.warn("Artwork backfill failed:", err.message));
+}
+
 /** Counts ratings into ten buckets (1..10 = half-stars 0.5..5) for the movie-page histogram. */
 export function buildRatingDistribution(entries) {
   const buckets = Array.from({ length: 10 }, (_, i) => ({ rating: i + 1, count: 0 }));
@@ -147,9 +159,9 @@ async function enrichWithTmdbImages(imdbId) {
     const findResponse = await tmdb.get("/find/" + imdbId, {
       params: { api_key: TMDB_KEY, external_source: "imdb_id" },
     });
-    const movie = findResponse.data.movie_results?.[0];
-    const poster = movie?.poster_path ? tmdbImage(movie.poster_path, "w500") : null;
-    const backdrop = movie?.backdrop_path ? tmdbImage(movie.backdrop_path, "w1280") : null;
+    const match = findResponse.data.movie_results?.[0] || findResponse.data.tv_results?.[0];
+    const poster = match?.poster_path ? tmdbImage(match.poster_path, "w500") : null;
+    const backdrop = match?.backdrop_path ? tmdbImage(match.backdrop_path, "w1280") : null;
     const result = { poster, backdrop, timestamp: Date.now() };
     imageCache.set(imdbId, result);
     return result;
@@ -224,7 +236,7 @@ async function enrichCastWithImages(omdbCast, imdbId) {
 }
 
 // Fetch all data (OMDb + TMDB images + cast) with parallel requests and caching
-async function fetchOmdbDetails({ imdbId, title, type, skipImages = false }) {
+async function fetchOmdbDetails({ imdbId, title, type }) {
   // If imdbId is a TMDB numeric ID (not a real tt... IMDb ID), resolve it first
   if (imdbId && /^\d+$/.test(imdbId) && TMDB_KEY) {
     try {
@@ -268,7 +280,7 @@ async function fetchOmdbDetails({ imdbId, title, type, skipImages = false }) {
     let tmdbImages = { poster: null, backdrop: null };
     let enrichedCast = [];
     let tmdbVideos = { trailer: null, videos: [] };
-    if (!skipImages && data.imdbID) {
+    if (data.imdbID) {
       [tmdbImages, enrichedCast, tmdbVideos] = await Promise.all([
         enrichWithTmdbImages(data.imdbID),
         enrichCastWithImages(data.Actors ? data.Actors.split(", ").map(n => ({ name: n, character: "" })) : [], data.imdbID),
@@ -281,8 +293,9 @@ async function fetchOmdbDetails({ imdbId, title, type, skipImages = false }) {
       }
     }
 
-    const finalPoster = (tmdbImages.poster && !skipImages) ? tmdbImages.poster : (data.Poster !== "N/A" ? data.Poster : null);
-    const finalBackdrop = (tmdbImages.backdrop && !skipImages) ? tmdbImages.backdrop : null;
+    // TMDB art is higher resolution than OMDb's 300px poster, so prefer it.
+    const finalPoster = tmdbImages.poster || (data.Poster !== "N/A" ? data.Poster : null);
+    const finalBackdrop = tmdbImages.backdrop || null;
 
     const result = {
       imdbId: data.imdbID,
@@ -358,7 +371,7 @@ router.post("/", auth, actionLimiter, [
     // Use resolved IMDb ID to fetch full details (poster, backdrop, genres etc)
     let omdbData = null;
     if (resolvedImdbId) {
-      omdbData = await fetchOmdbDetails({ imdbId: resolvedImdbId, title, type, skipImages: !!poster });
+      omdbData = await fetchOmdbDetails({ imdbId: resolvedImdbId, title, type });
     } else if (!poster) {
       // No selection or resolution failed — fall back to title search
       omdbData = await fetchOmdbDetails({ title, type });
@@ -370,8 +383,8 @@ router.post("/", auth, actionLimiter, [
       user: req.user.id,
       tmdbId: resolvedImdbId || omdbData?.imdbId || null,
       title: omdbData?.title?.trim() || title.trim(),
-      poster: poster || omdbData?.poster || null,
-      backdrop: backdrop || omdbData?.backdrop || null,
+      poster: omdbData?.poster || poster || null,
+      backdrop: omdbData?.backdrop || backdrop || null,
       rating: Number(rating),
       review: review?.trim() || "",
       date,
@@ -569,7 +582,7 @@ router.get("/movie/:key", async (req, res) => {
     if (cacheHit) {
       omdbDetails = detailsCache.get(posts[0].tmdbId).data;
     } else {
-      omdbDetails = await fetchOmdbDetails({ imdbId: posts[0].tmdbId, title: posts[0].title, type: posts[0].type, skipImages: !!posts[0].poster });
+      omdbDetails = await fetchOmdbDetails({ imdbId: posts[0].tmdbId, title: posts[0].title, type: posts[0].type });
     }
     
     const mergedDetails = omdbDetails ? {
@@ -589,6 +602,10 @@ router.get("/movie/:key", async (req, res) => {
       writers: [],
     };
     
+    if (posts[0].tmdbId && (omdbDetails?.backdrop || omdbDetails?.poster)) {
+      backfillArtwork(posts[0].tmdbId, omdbDetails);
+    }
+
     res.json({
       movie: {
         id: mergedDetails.imdbId || key,

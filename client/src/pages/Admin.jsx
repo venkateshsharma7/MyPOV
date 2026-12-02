@@ -170,7 +170,7 @@ function Admin() {
               </td>
               <td>{entry.user?.username || "?"}</td>
               <td>{entry.rating}/10</td>
-              <td>{entry.isPublic ? "✅" : "🔒"}</td>
+              <td>{entry.isPublic ? "Public" : "Private"}</td>
               <td className="space-x-2">
                 <button onClick={() => updateEntry(entry._id, { isPublic: !entry.isPublic })} className="text-blue-400">Toggle Public</button>
                 <button onClick={() => deleteEntry(entry._id)} className="text-red-400">Delete</button>
@@ -218,7 +218,7 @@ function Admin() {
                 <h3 className="text-xl font-serif">{post.title}</h3>
                 <p className="text-sm text-amber-400/70">by {post.user?.username}</p>
                 <p className="mt-2">{post.review.substring(0, 200)}...</p>
-                <p className="text-sm mt-1">Rating: ⭐ {post.rating}/10</p>
+                <p className="text-sm mt-1">Rating: {post.rating}/10</p>
               </div>
               <div className="space-x-3">
                 <button onClick={() => approvePost(post._id)} className="bg-green-600 hover:bg-green-700 px-4 py-2 rounded">Approve</button>

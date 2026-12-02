@@ -636,7 +636,7 @@ function PostPage() {
             </p>
             <div className="share-actions">
               <button type="button" onClick={shareReview} className="share-chip">Share</button>
-              <button type="button" onClick={() => setShowShareCard(true)} className="share-chip">📸 Share Image</button>
+              <button type="button" onClick={() => setShowShareCard(true)} className="share-chip">Share as image</button>
               <button type="button" onClick={copyShareText} className="share-chip">Copy Text</button>
               <button type="button" onClick={() => openShareWindow("x")} className="share-chip">X</button>
               <button type="button" onClick={() => openShareWindow("whatsapp")} className="share-chip">WhatsApp</button>
