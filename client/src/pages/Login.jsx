@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { login } from "../api/auth";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 
 const POSTERS = [
   "https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg",
@@ -191,9 +191,15 @@ function CinemaInput({ type, value, onChange, placeholder, autoComplete, childre
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "", showPassword: false });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [searchParams] = useSearchParams();
+  const [error, setError] = useState(() =>
+    searchParams.get("expired") ? "Your session expired. Please sign in again." : ""
+  );
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
+  // Only same-site paths, so ?next= can't bounce users to another domain.
+  const nextParam = searchParams.get("next") || "/";
+  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
 
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 50);
@@ -217,7 +223,7 @@ export default function Login() {
         localStorage.setItem("user", JSON.stringify(res.user || {}));
         // Dispatch custom event to notify other components
         window.dispatchEvent(new CustomEvent("userDataChanged"));
-        navigate("/");
+        navigate(next, { replace: true });
       } else {
         setError("Invalid credentials. Please try again.");
       }

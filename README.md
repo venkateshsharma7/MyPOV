@@ -10,14 +10,17 @@ A full-stack social platform for movie lovers: log what you watch, write your ta
 
 ## Features
 
-- **Reviews and diary**: rate movies 1–10, write reviews, keep a personal watch log
+- **Diary**: log every watch with half-star ratings, a ♥ like and a rewatch flag, grouped by month and filterable by year
+- **Watchlist**: save films from any movie page; logging a film removes it from your watchlist automatically
+- **Profiles**: pin your top-4 favourite films, plus films-this-year, a ratings histogram and top genres (computed with a MongoDB aggregation)
+- **Movie pages**: community rating spread, cast, trailer, and one-click "log" or "watchlist"
 - **Recommendations**: content-based engine built on your own ratings, optionally re-ranked by Gemini
 - **Taste DNA**: a profile page that summarises each user's genre and rating patterns
 - **Social**: follow users, like and comment, activity feed, public feed, trending
 - **Spaces**: group chat rooms with invite codes, typing indicators and `@mention` autocomplete
 - **AI assistant**: a movie chat bot powered by Gemini
 - **Movie data**: search and details from the TMDB and OMDb APIs
-- **Admin panel**: role-gated moderation, with registration protected by an invite code
+- **Admin panel**: role-gated moderation, a registrations on/off switch, and status checks for API keys (the keys themselves never reach the browser)
 
 ## How the recommendation engine works
 
@@ -31,12 +34,20 @@ A full-stack social platform for movie lovers: log what you watch, write your ta
 ## Architecture
 
 ```
-client/  React 19 + Vite + Tailwind ──Axios──▶  server/  Express 5 REST API ──▶ MongoDB (Mongoose)
+client/  React 19 + Vite + Tailwind ──fetch──▶  server/  Express 5 REST API ──▶ MongoDB (Mongoose)
                                                     ├── TMDB / OMDb  (movie data)
                                                     └── Gemini       (chat, re-ranking)
 ```
 
-**Security:** JWT authentication, bcrypt password hashing, Helmet headers, per-route rate limits and `express-validator` input checks.
+**Security and reliability:**
+- JWT authentication and bcrypt password hashing; an expired token signs the user out and returns them to the page they were on.
+- Helmet headers, a CORS allow-list, per-route rate limits and `express-validator` input checks.
+- Search text is regex-escaped before it reaches MongoDB.
+- Likes and follows use atomic `$addToSet` / `$pull`, so concurrent clicks can't lose updates.
+- Deleting an entry or a user also removes its comments, activity, likes and follow links.
+- External-API caches are size-capped, so memory stays bounded.
+
+**Performance:** every page is lazy-loaded as its own chunk. Profile stats come from one `$facet` aggregation instead of loading every review.
 
 ## Run locally
 
@@ -59,22 +70,26 @@ npm run dev              # http://localhost:5173
 ## Tests
 
 ```bash
-cd server && npm test    # Jest + Supertest: API and recommendation engine
-cd client && npm test    # Vitest + React Testing Library
+cd server && npm test    # node:test + Supertest: 20 tests (HTTP layer, validation, auth guards, CORS, engine, utils)
+cd client && npm test    # Vitest + React Testing Library: 16 tests (star rating, histogram, routing guards, API client)
 ```
+
+The API is assembled by `createApp()` in `server/app.js`, so tests exercise the real middleware stack without opening a port or needing a database.
 
 ## API overview
 
 | Area | Routes |
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login` |
-| Entries | `GET / POST / PUT / DELETE /api/entries` |
+| Entries (diary) | `GET / POST / PUT / DELETE /api/entries`, `POST /api/entries/:id/like`, `GET /api/entries/movie/:key` |
+| Watchlist | `GET / POST /api/watchlist`, `GET /api/watchlist/status`, `DELETE /api/watchlist/:id` |
 | Recommendations | `GET /api/recommendations` |
-| Users | `GET /api/users/:username`, `PUT /api/users/profile`, follow / unfollow |
+| Users | `GET /api/users/:username` (profile + stats), `PUT /api/users/me/favorites`, `POST /api/users/:username/follow`, `GET /api/users/:username/taste-dna` |
 | Social | `/api/activity`, `/api/entries/public`, `/api/trending`, `/api/comments` |
 | Spaces | create, join, leave, invite codes, messages, typing |
 | AI | `POST /api/ai/chat` |
 | Movie data | `/api/tmdb/*` |
+| Health | `GET /api/health` |
 
 ## Deployment
 
@@ -86,13 +101,16 @@ The frontend is on Netlify (`netlify.toml`) and the API is on Render (`render.ya
 client/src/
   api/          API client modules
   components/   Shared UI (Navbar, cards, hero)
-  pages/        Dashboard, Recommendations, Spaces, TasteDNA, Admin, ...
+  pages/        Diary, Watchlist, Profile, MoviePage, Recommendations, Spaces, TasteDNA, Admin, ...
+  styles/       shared library styles
   tests/
 server/
-  routes/       auth, entries, recommendations, users, spaces, ai, tmdb, trending, activity, comments, admin
-  services/     recommendation engine, TF-IDF embeddings, similarity, Gemini
+  app.js        createApp(): middleware + routes (imported by index.js and the tests)
+  routes/       auth, entries, watchlist, recommendations, users, spaces, ai, tmdb, trending, activity, comments, admin
+  services/     recommendation engine, TF-IDF embeddings, similarity, Gemini, cascade deletes
+  utils/        regex escaping, size-capped cache
   models/       Mongoose schemas
   middleware/   auth, validation, rate limiting
   scripts/      manual smoke test for admin sign-up
-  tests/        Jest + Supertest
+  tests/        node:test + Supertest
 ```

@@ -1,0 +1,33 @@
+/* Shared look for the Diary, Watchlist and profile library sections. */
+.lib-page { background: #07060a; min-height: 100vh; color: #f5f0e8; padding: 40px 24px 80px; }
+.lib-wrap { max-width: 1040px; margin: 0 auto; }
+.lib-title {
+  font-family: 'Cormorant Garamond', serif; font-weight: 300; font-size: clamp(2.2rem, 5vw, 3.2rem);
+  letter-spacing: -0.5px; border-bottom: 1px solid rgba(212,175,55,0.3); display: inline-block; padding-bottom: 8px; margin: 0;
+}
+.lib-sub { font-family: 'DM Mono', monospace; font-size: 12px; color: rgba(212,175,55,0.7); letter-spacing: 0.08em; margin-top: 10px; }
+.lib-card { background: rgba(10,8,3,0.6); border: 1px solid rgba(212,175,55,0.12); border-radius: 16px; }
+.lib-label { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(212,175,55,0.7); }
+.lib-month { font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: #d4af37; margin: 36px 0 10px; }
+.lib-row { display: grid; grid-template-columns: 44px 46px 1fr auto; gap: 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid rgba(212,175,55,0.08); }
+.lib-row:last-child { border-bottom: 0; }
+.lib-day { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 600; text-align: center; color: rgba(245,240,232,0.85); }
+.lib-thumb { width: 46px; height: 69px; object-fit: cover; border-radius: 4px; background: #15120a; }
+.lib-film { font-size: 15px; color: #f5f0e8; text-decoration: none; }
+.lib-film:hover { color: #d4af37; }
+.lib-meta { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(245,240,232,0.5); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px; margin-top: 28px; }
+.lib-poster { position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; border: 1px solid rgba(212,175,55,0.15); background: #15120a; }
+.lib-poster > a { display: block; height: 100%; }
+.lib-poster img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+.lib-poster:hover img { transform: scale(1.04); }
+.lib-poster-actions { position: absolute; inset: auto 0 0 0; display: flex; gap: 6px; padding: 8px; background: linear-gradient(transparent, rgba(0,0,0,.85)); opacity: 0; transition: opacity .2s; }
+.lib-poster:hover .lib-poster-actions, .lib-poster:focus-within .lib-poster-actions { opacity: 1; }
+.lib-btn { flex: 1; font-size: 11px; padding: 6px 8px; border-radius: 999px; border: 1px solid rgba(212,175,55,0.5); background: rgba(7,6,10,0.7); color: #f5f0e8; cursor: pointer; text-align: center; text-decoration: none; }
+.lib-btn:hover { background: rgba(212,175,55,0.2); }
+.lib-empty { text-align: center; padding: 60px 20px; color: rgba(245,240,232,0.6); }
+.lib-empty a { color: #d4af37; }
+.lib-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
+.lib-chip { font-family: 'DM Mono', monospace; font-size: 11px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(212,175,55,0.3); background: transparent; color: rgba(245,240,232,0.75); cursor: pointer; }
+.lib-chip[aria-pressed="true"] { background: rgba(212,175,55,0.2); color: #f5f0e8; border-color: #d4af37; }
+@media (max-width: 560px) { .lib-row { grid-template-columns: 34px 40px 1fr; } .lib-row > :last-child { grid-column: 3; } }

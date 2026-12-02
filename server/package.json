@@ -7,15 +7,21 @@
   "scripts": {
     "dev": "nodemon index.js",
     "start": "node index.js",
-    "test": "jest",
-    "test:watch": "jest --watch"
+    "test": "node --test --test-reporter=spec \"tests/**/*.test.js\"",
+    "test:watch": "node --test --watch \"tests/**/*.test.js\""
   },
-  "keywords": ["movie", "review", "recommendation", "api"],
-  "author": "MyPOV Team",
+  "keywords": [
+    "movie",
+    "review",
+    "recommendation",
+    "api"
+  ],
+  "author": "Venkatesh Sharma",
   "license": "ISC",
   "dependencies": {
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
+    "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
@@ -28,18 +34,7 @@
     "natural": "^8.1.1"
   },
   "devDependencies": {
-    "jest": "^29.7.0",
     "nodemon": "^3.1.14",
     "supertest": "^6.3.4"
-  },
-  "jest": {
-    "testEnvironment": "node",
-    "transform": {},
-    "extensionsToTreatAsEsm": [".js"],
-    "globals": {
-      "ts-jest": {
-        "useESM": true
-      }
-    }
   }
 }

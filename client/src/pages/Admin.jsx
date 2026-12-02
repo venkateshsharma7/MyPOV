@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { getMoviePath } from "../utils/movieLinks";
@@ -61,7 +61,7 @@ function Admin() {
     try {
       await apiFetch(`/admin/entries/${id}`, { method: "DELETE" });
       setEntries(prev => prev.filter(e => e._id !== id));
-    } catch (err) {
+    } catch {
       alert("Delete failed");
     }
   };
@@ -70,7 +70,7 @@ function Admin() {
     try {
       const updated = await apiFetch(`/admin/entries/${id}`, { method: "PUT", body: JSON.stringify(data) });
       setEntries(prev => prev.map(e => e._id === id ? updated : e));
-    } catch (err) {
+    } catch {
       alert("Update failed");
     }
   };
@@ -79,7 +79,7 @@ function Admin() {
     try {
       const updated = await apiFetch(`/admin/users/${id}/role`, { method: "PUT", body: JSON.stringify({ role }) });
       setUsers(prev => prev.map(u => u._id === id ? updated : u));
-    } catch (err) {
+    } catch {
       alert("Role update failed");
     }
   };
@@ -91,7 +91,7 @@ function Admin() {
       setUsers(prev => prev.filter(u => u._id !== id));
       // Also remove their entries from local state
       setEntries(prev => prev.filter(e => e.user?._id !== id && e.user !== id));
-    } catch (err) {
+    } catch {
       alert("User delete failed");
     }
   };
@@ -103,7 +103,7 @@ function Admin() {
       // Refresh entries to show the approved post publicly
       const updatedEntries = await apiFetch("/admin/entries/all");
       setEntries(updatedEntries);
-    } catch (err) {
+    } catch {
       alert("Approval failed");
     }
   };
@@ -113,7 +113,7 @@ function Admin() {
     try {
       await apiFetch(`/admin/moderation/${id}/reject`, { method: "POST" });
       setPendingModeration(prev => prev.filter(p => p._id !== id));
-    } catch (err) {
+    } catch {
       alert("Rejection failed");
     }
   };
@@ -123,7 +123,7 @@ function Admin() {
       const updated = await apiFetch("/admin/settings", { method: "PUT", body: JSON.stringify(newSettings) });
       setSettings(updated);
       alert("Settings saved");
-    } catch (err) {
+    } catch {
       alert("Settings update failed");
     }
   };
@@ -234,10 +234,13 @@ function Admin() {
   const renderSettings = () => (
     <form onSubmit={e => { e.preventDefault(); updateSettings(settings); }} className="space-y-6 max-w-xl">
       <div><label className="block text-sm uppercase mb-2">Site Name</label><input type="text" value={settings.siteName || ""} onChange={e => setSettings({...settings, siteName: e.target.value})} className="w-full bg-black/50 border border-amber-400/30 rounded px-4 py-2" /></div>
-      <div><label className="block text-sm uppercase mb-2">Allow Registrations</label><input type="checkbox" checked={settings.allowRegistrations} onChange={e => setSettings({...settings, allowRegistrations: e.target.checked})} className="w-5 h-5" /></div>
-      <div><label className="block text-sm uppercase mb-2">Maintenance Mode</label><input type="checkbox" checked={settings.maintenanceMode} onChange={e => setSettings({...settings, maintenanceMode: e.target.checked})} /></div>
-      <div><label className="block text-sm uppercase mb-2">OMDB API Key</label><input type="text" value={settings.omdbKey || ""} onChange={e => setSettings({...settings, omdbKey: e.target.value})} className="w-full bg-black/50 border rounded px-4 py-2" /></div>
-      <div><label className="block text-sm uppercase mb-2">TMDB API Key</label><input type="text" value={settings.tmdbKey || ""} onChange={e => setSettings({...settings, tmdbKey: e.target.value})} className="w-full bg-black/50 border rounded px-4 py-2" /></div>
+      <div><label className="block text-sm uppercase mb-2">Allow Registrations</label><input type="checkbox" checked={Boolean(settings.allowRegistrations)} onChange={e => setSettings({...settings, allowRegistrations: e.target.checked})} className="w-5 h-5" /></div>
+      <div className="space-y-1 text-sm">
+        <p className="uppercase mb-2">API keys (set on the server)</p>
+        <p>OMDb: {settings.omdbConfigured ? "configured ✓" : "missing ✗"}</p>
+        <p>TMDB: {settings.tmdbConfigured ? "configured ✓" : "missing ✗"}</p>
+        <p>Gemini: {settings.geminiConfigured ? "configured ✓" : "missing ✗"}</p>
+      </div>
       <button type="submit" className="bg-amber-600 hover:bg-amber-700 px-6 py-2 rounded">Save Settings</button>
     </form>
   );

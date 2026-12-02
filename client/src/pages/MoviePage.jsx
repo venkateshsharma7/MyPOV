@@ -4,6 +4,9 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { searchOMDB } from "../api/omdb";
 import { CinematicPlaceholder } from "../utils/placeholderImage";
+import RatingHistogram from "../components/RatingHistogram";
+import WatchlistButton from "../components/WatchlistButton";
+import { starString } from "../utils/rating";
 
 function MoviePage() {
   const { key } = useParams();
@@ -318,13 +321,37 @@ function MoviePage() {
               )}
 
               <div className="mt-6 grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <ScoreCard label="MyPOV Rating" value={`${avgRating}/10`} detail={`${reviewCount} reviews`} />
+                <ScoreCard label="MyPOV Rating" value={avgRating === "N/A" ? "N/A" : `${avgRating}/10`} detail={`${starString(avgRating) || "–"} · ${reviewCount} logs`} />
                 <ScoreCard label="OMDb Rating" value={omdbRating} detail={`${formatCount(omdbVotes)} votes`} />
                 <ScoreCard label="Likes" value={likeCount} detail="Community love" />
                 <ScoreCard label="Language" value={language.toUpperCase()} detail="Original audio" />
               </div>
 
-              <div className="mt-6 flex flex-wrap gap-3">
+              {reviewCount > 0 && (
+                <div className="movie-scorecard mt-3 max-w-md p-4">
+                  <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[rgba(212,175,55,0.7)]">Ratings</p>
+                  <RatingHistogram distribution={movie.ratingDistribution} />
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-start gap-3">
+                <WatchlistButton
+                  film={{
+                    title: movie.title,
+                    tmdbId: movie.tmdbId || details.imdbId || null,
+                    poster: movie.poster || details.poster || null,
+                    type: movie.type,
+                    year: releaseYear,
+                  }}
+                />
+                {localStorage.getItem("token") && (
+                  <Link
+                    to={`/log?${new URLSearchParams({ title: movie.title, ...(movie.tmdbId ? { tmdbId: movie.tmdbId } : {}), ...(movie.poster ? { poster: movie.poster } : {}), type: movie.type || "movie" })}`}
+                    className="cinema-btn-outline"
+                  >
+                    + Log or review
+                  </Link>
+                )}
                 {trailer && (
                   <a
                     href="#trailer-room"

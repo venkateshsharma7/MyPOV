@@ -50,7 +50,7 @@ function drawInitialsAvatar(ctx, username, cx, cy, radius) {
   ctx.restore();
 
   const initials = (username || "?")
-    .split(/[\s_\-\.]+/)
+    .split(/[\s_.-]+/)
     .map(w => w[0]?.toUpperCase() || "")
     .slice(0, 2)
     .join("") || username[0]?.toUpperCase() || "?";
@@ -75,8 +75,6 @@ export default function ShareImageCard({ entry, onClose }) {
     img.onload = () => { logoRef.current = img; };
     img.src = myPOVLogoSrc;
   }, []);
-
-  useEffect(() => { draw(); }, [entry]);
 
   async function draw() {
     setReady(false);
@@ -274,6 +272,12 @@ export default function ShareImageCard({ entry, onClose }) {
 
     setReady(true);
   }
+
+  // Redraw the share card whenever the entry changes.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => draw());
+    return () => cancelAnimationFrame(frame);
+  }, [entry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function download() {
     const a = document.createElement("a");

@@ -4,6 +4,8 @@ import Entry from "../models/Entry.js";
 import Activity from "../models/Activity.js";
 import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
+import { getSettings, updateSettings } from "../services/siteSettings.js";
+import { deleteEntryCascade, deleteUserCascade } from "../services/cleanup.js";
 
 const router = express.Router();
 
@@ -23,7 +25,9 @@ router.get("/users", async (req, res) => {
 router.put("/users/:id/role", async (req, res) => {
   try {
     const { role } = req.body;
-    const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true }).select("-password");
+    if (!["user", "admin"].includes(role)) return res.status(400).json({ error: "Role must be 'user' or 'admin'" });
+    const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true, runValidators: true }).select("-password");
+    if (!user) return res.status(404).json({ error: "User not found" });
     res.json(user);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -32,7 +36,9 @@ router.put("/users/:id/role", async (req, res) => {
 
 router.delete("/users/:id", async (req, res) => {
   try {
-    await User.findByIdAndDelete(req.params.id);
+    if (req.params.id === req.user.id) return res.status(400).json({ error: "You cannot delete your own admin account" });
+    const deleted = await deleteUserCascade(req.params.id);
+    if (!deleted) return res.status(404).json({ error: "User not found" });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -61,7 +67,7 @@ router.put("/entries/:id", async (req, res) => {
 
 router.delete("/entries/:id", async (req, res) => {
   try {
-    await Entry.findByIdAndDelete(req.params.id);
+    await deleteEntryCascade(req.params.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -89,34 +95,31 @@ router.post("/moderation/:id/approve", async (req, res) => {
 
 router.post("/moderation/:id/reject", async (req, res) => {
   try {
-    await Entry.findByIdAndDelete(req.params.id);
+    await deleteEntryCascade(req.params.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// SETTINGS (in‑memory)
-let settingsCache = {
-  siteName: "MyPOV",
-  allowRegistrations: true,
-  maintenanceMode: false,
-  omdbKey: process.env.OMDB_KEY,
-  tmdbKey: process.env.TMDB_KEY
-};
+// SETTINGS
+// API keys are never sent to the browser: the page only learns whether each is configured.
+function publicSettings() {
+  return {
+    ...getSettings(),
+    omdbConfigured: Boolean(process.env.OMDB_KEY),
+    tmdbConfigured: Boolean(process.env.TMDB_KEY),
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+  };
+}
 
 router.get("/settings", (req, res) => {
-  res.json(settingsCache);
+  res.json(publicSettings());
 });
 
-router.put("/settings", async (req, res) => {
-  try {
-    const { siteName, allowRegistrations, maintenanceMode, omdbKey, tmdbKey } = req.body;
-    settingsCache = { siteName, allowRegistrations, maintenanceMode, omdbKey, tmdbKey };
-    res.json(settingsCache);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+router.put("/settings", (req, res) => {
+  updateSettings(req.body || {});
+  res.json(publicSettings());
 });
 
 // ACTIVITY LOGS

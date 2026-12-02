@@ -14,459 +14,152 @@ const router = express.Router()
 
 
 
+/* Reads the viewer's id from an optional Bearer token (profile pages are public). */
+function getViewerId(req){
+  const header = req.headers.authorization
+  if(!header || !header.startsWith("Bearer ")) return null
+  try{
+    return jwt.verify(header.split(" ")[1], process.env.JWT_SECRET).id
+  }catch{
+    return null
+  }
+}
+
+/* Profile stats computed in MongoDB over ALL public entries (not just the 50 listed). */
+export async function getProfileStats(userId){
+  const yearStart = `${new Date().getFullYear()}-01-01`
+  const [result] = await Entry.aggregate([
+    { $match: { user: userId, isPublic: true } },
+    { $facet: {
+      totals: [{ $group: {
+        _id: null,
+        films: { $sum: 1 },
+        avgRating: { $avg: "$rating" },
+        reviews: { $sum: { $cond: [{ $gt: [{ $strLenCP: { $ifNull: ["$review", ""] } }, 0] }, 1, 0] } },
+        thisYear: { $sum: { $cond: [{ $gte: ["$date", yearStart] }, 1, 0] } },
+        hearts: { $sum: { $cond: ["$liked", 1, 0] } },
+      } }],
+      distribution: [
+        { $group: { _id: { $round: ["$rating", 0] }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ],
+      topGenres: [
+        { $unwind: "$genres" },
+        { $group: { _id: "$genres", count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+        { $limit: 5 },
+      ],
+    } },
+  ])
+
+  const totals = result?.totals?.[0] || {}
+  const distribution = Array.from({ length: 10 }, (_, i) => {
+    const bucket = result?.distribution?.find((d) => d._id === i + 1)
+    return { rating: i + 1, count: bucket?.count || 0 }
+  })
+
+  return {
+    totalReviews: totals.films || 0,
+    films: totals.films || 0,
+    writtenReviews: totals.reviews || 0,
+    thisYear: totals.thisYear || 0,
+    hearts: totals.hearts || 0,
+    avgRating: totals.avgRating ? Number(totals.avgRating.toFixed(1)) : 0,
+    distribution,
+    topGenres: (result?.topGenres || []).map((g) => ({ genre: g._id, count: g.count })),
+  }
+}
+
+/* SET TOP-4 FAVOURITE FILMS (must be registered before "/:username" routes) */
+router.put("/me/favorites", auth, async (req, res) => {
+  try{
+    const list = Array.isArray(req.body?.favorites) ? req.body.favorites : null
+    if(!list || list.length > 4){
+      return res.status(400).json({ error: "favorites must be an array of up to 4 films" })
+    }
+    const favorites = []
+    for(const film of list){
+      const title = String(film?.title || "").trim().slice(0, 200)
+      if(!title) return res.status(400).json({ error: "Each favourite needs a title" })
+      const tmdbId = film?.tmdbId ? String(film.tmdbId).slice(0, 32) : null
+      if(favorites.some((f) => (tmdbId && f.tmdbId === tmdbId) || f.title === title)) continue
+      favorites.push({ title, tmdbId, poster: film?.poster ? String(film.poster).slice(0, 500) : null })
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $set: { favorites } },
+      { new: true, runValidators: true, projection: { favorites: 1 } }
+    ).lean()
+    if(!user) return res.status(404).json({ error: "User not found" })
+    res.json({ favorites: user.favorites })
+  }catch(err){
+    console.error("Update favourites failed:", err)
+    res.status(500).json({ error: "Failed to update favourites" })
+  }
+})
+
 /* USER PROFILE */
+router.get("/:username", async (req, res) => {
+  try{
+    const user = await User.findOne({ username: String(req.params.username).trim() })
+      .select("username createdAt followers following favorites")
+      .lean()
+    if(!user) return res.status(404).json({ error: "User not found" })
 
-router.get(
+    const [reviews, stats] = await Promise.all([
+      Entry.find({ user: user._id, isPublic: true })
+        .populate("user", "username")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+      getProfileStats(user._id),
+    ])
 
-"/:username",
+    const viewerId = getViewerId(req)
+    const isFollowing = Boolean(viewerId) && (user.followers || []).some((id) => String(id) === String(viewerId))
 
-async(req,res)=>{
-
-try{
-
-const username =
-
-req.params.username.trim()
-
-
-
-/* FIND USER */
-
-const user = await User.findOne({
-
-username
-
+    res.json({
+      user: {
+        username: user.username,
+        createdAt: user.createdAt,
+        followers: (user.followers || []).length,
+        following: (user.following || []).length,
+        favorites: user.favorites || [],
+      },
+      stats,
+      reviews,
+      isFollowing,
+    })
+  }catch(err){
+    console.error("Profile fetch failed:", err)
+    res.status(500).json({ error: "Profile fetch failed" })
+  }
 })
 
-.lean()
+/* FOLLOW / UNFOLLOW — atomic $addToSet / $pull on both users */
+router.post("/:username/follow", auth, async (req, res) => {
+  try{
+    const target = await User.findOne({ username: String(req.params.username).trim() }).select("_id followers").lean()
+    if(!target) return res.status(404).json({ error: "User not found" })
+    if(String(target._id) === req.user.id) return res.status(400).json({ error: "Cannot follow yourself" })
 
+    const alreadyFollowing = (target.followers || []).some((id) => String(id) === req.user.id)
+    const op = alreadyFollowing ? "$pull" : "$addToSet"
 
+    const [, updatedTarget] = await Promise.all([
+      User.updateOne({ _id: req.user.id }, { [op]: { following: target._id } }),
+      User.findByIdAndUpdate(target._id, { [op]: { followers: req.user.id } }, { new: true, projection: { followers: 1 } }).lean(),
+    ])
 
-if(!user){
-
-return res.status(404).json({
-
-error:"User not found"
-
+    res.json({
+      following: !alreadyFollowing,
+      followersCount: (updatedTarget?.followers || []).length,
+    })
+  }catch(err){
+    console.error("Follow failed:", err)
+    res.status(500).json({ error: "Follow failed" })
+  }
 })
-
-}
-
-
-
-/* PUBLIC REVIEWS */
-
-const reviews = await Entry.find({
-
-user:user._id,
-
-isPublic:true
-
-})
-
-.populate(
-
-"user",
-
-"username"
-
-)
-
-.sort({
-
-createdAt:-1
-
-})
-
-.limit(50)
-
-.lean()
-
-
-
-/* STATS */
-
-const totalReviews = reviews.length
-
-
-
-const avgRating = totalReviews
-
-? (
-
-reviews.reduce(
-
-(sum,r)=>
-
-sum + (r.rating || 0),
-
-0
-
-)
-
-/
-
-totalReviews
-
-).toFixed(1)
-
-: 0
-
-
-
-/* OPTIONAL AUTH */
-
-let isFollowing = false
-
-
-
-const authHeader =
-
-req.headers.authorization
-
-
-
-if(
-
-authHeader &&
-
-authHeader.startsWith("Bearer ")
-
-){
-
-try{
-
-const token = authHeader.split(" ")[1]
-
-
-
-const decoded = jwt.verify(
-
-token,
-
-process.env.JWT_SECRET
-
-)
-
-
-
-const currentUserId =
-
-decoded.id
-
-
-
-isFollowing =
-
-user.followers.some(
-
-id =>
-
-id.toString()
-
-===
-
-currentUserId
-
-)
-
-}catch{
-
-isFollowing = false
-
-}
-
-}
-
-
-
-/* RESPONSE */
-
-res.json({
-
-user:{
-
-username:user.username,
-
-createdAt:user.createdAt,
-
-followers:
-
-user.followers.length,
-
-following:
-
-user.following.length
-
-},
-
-
-
-stats:{
-
-totalReviews,
-
-avgRating
-
-},
-
-
-
-reviews,
-
-
-
-isFollowing
-
-})
-
-}catch(err){
-
-console.error(
-
-"Profile fetch failed:",
-
-err
-
-)
-
-
-
-res.status(500).json({
-
-error:"Profile fetch failed"
-
-})
-
-}
-
-}
-
-)
-
-
-
-/* FOLLOW / UNFOLLOW */
-
-router.post(
-
-"/:username/follow",
-
-auth,
-
-async(req,res)=>{
-
-try{
-
-const targetUser = await User.findOne({
-
-username:req.params.username
-
-})
-
-
-
-if(!targetUser){
-
-return res.status(404).json({
-
-error:"User not found"
-
-})
-
-}
-
-
-
-const currentUser = await User.findById(
-
-req.user.id
-
-)
-
-
-
-if(
-
-!currentUser
-
-){
-
-return res.status(404).json({
-
-error:"Current user not found"
-
-})
-
-}
-
-
-
-/* PREVENT SELF FOLLOW */
-
-if(
-
-currentUser._id.equals(
-
-targetUser._id
-
-)
-
-){
-
-return res.status(400).json({
-
-error:"Cannot follow yourself"
-
-})
-
-}
-
-
-
-/* CHECK */
-
-const alreadyFollowing =
-
-currentUser.following.some(
-
-id =>
-
-id.toString()
-
-===
-
-targetUser._id.toString()
-
-)
-
-
-
-if(alreadyFollowing){
-
-/* UNFOLLOW */
-
-currentUser.following =
-
-currentUser.following.filter(
-
-id =>
-
-id.toString()
-
-!==
-
-targetUser._id.toString()
-
-)
-
-
-
-targetUser.followers =
-
-targetUser.followers.filter(
-
-id =>
-
-id.toString()
-
-!==
-
-currentUser._id.toString()
-
-)
-
-}else{
-
-/* FOLLOW */
-
-if(
-
-!currentUser.following.includes(
-
-targetUser._id
-
-)
-
-){
-
-currentUser.following.push(
-
-targetUser._id
-
-)
-
-}
-
-
-
-if(
-
-!targetUser.followers.includes(
-
-currentUser._id
-
-)
-
-){
-
-targetUser.followers.push(
-
-currentUser._id
-
-)
-
-}
-
-}
-
-
-
-await Promise.all([
-
-currentUser.save(),
-
-targetUser.save()
-
-])
-
-
-
-res.json({
-
-following:!alreadyFollowing,
-
-followersCount:
-
-targetUser.followers.length
-
-})
-
-}catch(err){
-
-console.error(
-
-"Follow failed:",
-
-err
-
-)
-
-
-
-res.status(500).json({
-
-error:"Follow failed"
-
-})
-
-}
-
-}
-
-)
-
-
 
 /* TASTE DNA / PERSONALITY PROFILE */
 

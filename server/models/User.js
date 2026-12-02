@@ -76,7 +76,22 @@ type:mongoose.Schema.Types.ObjectId,
 
 ref:"User"
 
-}]
+}],
+
+/* Top-4 favourite films shown on the profile */
+favorites:{
+type:[{
+_id:false,
+title:{ type:String, required:true, trim:true, maxlength:200 },
+tmdbId:{ type:String, default:null },
+poster:{ type:String, default:null }
+}],
+validate:{
+validator:(list)=>list.length<=4,
+message:"You can pin at most 4 favourite films"
+},
+default:[]
+}
 
 },
 

@@ -65,6 +65,15 @@ const entrySchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    // Diary flags: the logger "hearted" the film / this viewing is a rewatch
+    liked: {
+      type: Boolean,
+      default: false
+    },
+    rewatch: {
+      type: Boolean,
+      default: false
+    },
     likes: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -83,5 +92,6 @@ entrySchema.index({ user: 1, createdAt: -1 });
 entrySchema.index({ isPublic: 1, createdAt: -1 });
 entrySchema.index({ pov: 1 });
 entrySchema.index({ tmdbId: 1 });
+entrySchema.index({ user: 1, date: -1 });
 
 export default mongoose.model("Entry", entrySchema);

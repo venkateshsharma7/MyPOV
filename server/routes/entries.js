@@ -10,12 +10,12 @@ import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
 import validate from "../middleware/validate.js";
 import { actionLimiter } from "../middleware/rateLimit.js";
+import { escapeRegex, containsRegex } from "../utils/text.js";
+import { BoundedMap } from "../utils/boundedMap.js";
+import { removeLoggedFilm } from "../services/watchlist.js";
+import { deleteEntryCascade } from "../services/cleanup.js";
 
 const router = express.Router();
-
-function escapeRegex(value) {
-  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 async function getRequestUser(req) {
   const authHeader = req.headers.authorization;
@@ -32,6 +32,16 @@ async function getRequestUser(req) {
   } catch {
     return null;
   }
+}
+
+/** Counts ratings into ten buckets (1..10 = half-stars 0.5..5) for the movie-page histogram. */
+export function buildRatingDistribution(entries) {
+  const buckets = Array.from({ length: 10 }, (_, i) => ({ rating: i + 1, count: 0 }));
+  for (const entry of entries) {
+    const bucket = Math.min(10, Math.max(1, Math.round(Number(entry.rating) || 0)));
+    if (Number(entry.rating) > 0) buckets[bucket - 1].count += 1;
+  }
+  return buckets;
 }
 
 function canViewEntry(entry, viewer) {
@@ -60,10 +70,10 @@ const tmdb = axios.create({
 });
 
 // Caches
-const imageCache = new Map();      // imdbId -> { poster, backdrop, timestamp }
-const detailsCache = new Map();    // imdbId -> full OMDb+TMDB data
-const castCache = new Map();       // imdbId -> cast array
-const videoCache = new Map();      // imdbId -> trailer/clip data
+const imageCache = new BoundedMap(500);      // imdbId -> { poster, backdrop, timestamp }
+const detailsCache = new BoundedMap(500);    // imdbId -> full OMDb+TMDB data
+const castCache = new BoundedMap(500);       // imdbId -> cast array
+const videoCache = new BoundedMap(500);      // imdbId -> trailer/clip data
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours (since metadata rarely changes)
 
 function tmdbImage(path, size = "w500") {
@@ -322,9 +332,11 @@ router.post("/", auth, actionLimiter, [
   body("language").optional().isString(),
   body("pov").optional().isBoolean(),
   body("isPublic").optional().isBoolean(),
+  body("liked").optional().isBoolean(),
+  body("rewatch").optional().isBoolean(),
 ], validate, async (req, res) => {
   try {
-    const { title, rating, review, date, type, genres, language, pov, isPublic, poster, backdrop, tmdbId } = req.body;
+    const { title, rating, review, date, type, genres, language, pov, isPublic, poster, backdrop, tmdbId, liked, rewatch } = req.body;
 
     // If the frontend sent a tmdbId, resolve it to a real IMDb tt... ID first.
     // Numeric TMDB IDs break the movie page lookup which expects tt... format.
@@ -368,16 +380,21 @@ router.post("/", auth, actionLimiter, [
       language: language || (omdbData?.language || null),
       pov: Boolean(pov),
       isPublic: Boolean(isPublic),
+      liked: Boolean(liked),
+      rewatch: Boolean(rewatch),
       likes: [],
     });
-    await Activity.create({
-      user: req.user.id,
-      type: review?.trim() ? "review" : "log",
-      entry: entry._id,
-      movieTitle: title,
-      rating,
-    });
-    res.status(201).json(entry);
+    const [, removedFromWatchlist] = await Promise.all([
+      Activity.create({
+        user: req.user.id,
+        type: review?.trim() ? "review" : "log",
+        entry: entry._id,
+        movieTitle: entry.title,
+        rating: entry.rating,
+      }),
+      removeLoggedFilm(req.user.id, { tmdbId: entry.tmdbId, title: entry.title }),
+    ]);
+    res.status(201).json({ ...entry.toObject(), removedFromWatchlist: removedFromWatchlist > 0 });
   } catch (err) {
     console.error("Create entry failed:", err);
     res.status(500).json({ error: "Failed to save entry" });
@@ -407,7 +424,7 @@ router.get("/admin/all", auth, admin, async (req, res) => {
 
 router.delete("/admin/:id", auth, admin, [param("id").isMongoId()], validate, async (req, res) => {
   try {
-    const deleted = await Entry.findByIdAndDelete(req.params.id);
+    const deleted = await deleteEntryCascade(req.params.id);
     if (!deleted) return res.status(404).json({ error: "Entry not found" });
     res.json({ message: "Entry deleted" });
   } catch (err) {
@@ -428,7 +445,7 @@ router.get("/public", async (req, res) => {
     if (requestedType === "movie" || requestedType === "film") query.type = "movie";
     if (requestedType === "tv" || requestedType === "series") query.type = "tv";
     const search = String(req.query.q || "").trim();
-    if (search) query.title = { $regex: search, $options: "i" };
+    if (search) query.title = containsRegex(search);
     const requestedSort = String(req.query.sort || "recent").toLowerCase();
     let sort = { createdAt: -1 };
     let usePopularitySort = false;
@@ -529,6 +546,7 @@ router.get("/movie/:key", async (req, res) => {
           avgRating: "N/A",
           reviewCount: 0,
           likeCount: 0,
+          ratingDistribution: buildRatingDistribution([]),
           latestDate: null,
           details: externalDetails,
         },
@@ -537,6 +555,7 @@ router.get("/movie/:key", async (req, res) => {
     }
     
     const totalLikes = posts.reduce((sum, e) => sum + (Array.isArray(e.likes) ? e.likes.length : 0), 0);
+    const ratingDistribution = buildRatingDistribution(posts);
     const avgRating = posts.reduce((sum, e) => sum + Number(e.rating || 0), 0) / posts.length;
     const bestPoster = posts.find(e => e.poster)?.poster || null;
     const bestBackdrop = posts.find(e => e.backdrop)?.backdrop || null;
@@ -583,6 +602,7 @@ router.get("/movie/:key", async (req, res) => {
         avgRating: Number(avgRating.toFixed(1)),
         reviewCount: posts.length,
         likeCount: totalLikes,
+        ratingDistribution,
         latestDate: posts[0].date || null,
         details: mergedDetails,
       },
@@ -616,10 +636,12 @@ router.put("/:id", auth, actionLimiter, [
   body("date").optional().notEmpty(),
   body("pov").optional().isBoolean(),
   body("isPublic").optional().isBoolean(),
+  body("liked").optional().isBoolean(),
+  body("rewatch").optional().isBoolean(),
 ], validate, async (req, res) => {
   try {
     const updates = {};
-    const editableFields = ["rating", "review", "date", "pov", "isPublic"];
+    const editableFields = ["rating", "review", "date", "pov", "isPublic", "liked", "rewatch"];
 
     editableFields.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
@@ -629,6 +651,8 @@ router.put("/:id", auth, actionLimiter, [
     if (updates.review !== undefined) updates.review = String(updates.review || "").trim();
     if (updates.pov !== undefined) updates.pov = Boolean(updates.pov);
     if (updates.isPublic !== undefined) updates.isPublic = Boolean(updates.isPublic);
+    if (updates.liked !== undefined) updates.liked = Boolean(updates.liked);
+    if (updates.rewatch !== undefined) updates.rewatch = Boolean(updates.rewatch);
 
     const entry = await Entry.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id },
@@ -672,15 +696,23 @@ router.delete("/:id", auth, [param("id").isMongoId()], validate, async (req, res
 
 router.post("/:id/like", auth, actionLimiter, [param("id").isMongoId()], validate, async (req, res) => {
   try {
-    const entry = await Entry.findById(req.params.id);
-    if (!entry) return res.status(404).json({ error: "Entry not found" });
-    if (entry.user.toString() === req.user.id) return res.status(400).json({ error: "Cannot like your own review" });
     const userId = req.user.id;
-    const alreadyLiked = entry.likes.some(id => id.toString() === userId);
-    if (alreadyLiked) entry.likes = entry.likes.filter(id => id.toString() !== userId);
-    else entry.likes.push(userId);
-    await entry.save();
-    res.json({ likes: entry.likes.length, liked: !alreadyLiked });
+    const entry = await Entry.findById(req.params.id).select("user isPublic likes").lean();
+    if (!entry || !canViewEntry(entry, { id: userId, role: req.user.role })) {
+      return res.status(404).json({ error: "Entry not found" });
+    }
+    if (String(entry.user) === userId) return res.status(400).json({ error: "Cannot like your own review" });
+
+    // Atomic toggle: two concurrent clicks can no longer overwrite each other.
+    const alreadyLiked = (entry.likes || []).some((id) => String(id) === userId);
+    const updated = await Entry.findByIdAndUpdate(
+      entry._id,
+      alreadyLiked ? { $pull: { likes: userId } } : { $addToSet: { likes: userId } },
+      { new: true, projection: { likes: 1 } }
+    ).lean();
+    if (!updated) return res.status(404).json({ error: "Entry not found" });
+
+    res.json({ likes: updated.likes.length, liked: !alreadyLiked });
   } catch (err) {
     res.status(500).json({ error: "Like failed" });
   }

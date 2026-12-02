@@ -1,10 +1,11 @@
 // src/components/LogEntry.jsx
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { searchOMDB } from "../api/omdb";
 import { apiFetch } from "../api/client";
 import { CinematicPlaceholder } from "../utils/placeholderImage";
+import StarRating from "../components/StarRating";
 
-const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 const STAR_LABELS = {
   1: "Unwatchable",
@@ -19,14 +20,21 @@ const STAR_LABELS = {
   10: "Masterpiece",
 };
 
+// Local date (not UTC) so late-night logs land on the right day.
+function todayISO() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 export default function LogEntry() {
+  const [searchParams] = useSearchParams();
   const [title, setTitle] = useState("");
   const [tmdbId, setTmdbId] = useState(null);
   const [poster, setPoster] = useState("");
   const [backdrop, setBackdrop] = useState("");
   const [rating, setRating] = useState("");
   const [review, setReview] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(todayISO);
   const [saved, setSaved] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -35,12 +43,24 @@ export default function LogEntry() {
   const [language, setLanguage] = useState("");
   const [isPOV, setIsPOV] = useState(false);
   const [isPublic, setIsPublic] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [rewatch, setRewatch] = useState(false);
+  const [savedNote, setSavedNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [movieDetails, setMovieDetails] = useState(null);
   const [year, setYear] = useState("");
   const [searching, setSearching] = useState(false);
-  const searchTimeout = useState(null);
+  const searchTimeout = useRef(null);
+
+  useEffect(() => {
+    const prefillTitle = searchParams.get("title");
+    if (!prefillTitle) return;
+    setTitle(prefillTitle);
+    setTmdbId(searchParams.get("tmdbId") || null);
+    setPoster(searchParams.get("poster") || "");
+    setType(searchParams.get("type") === "tv" ? "tv" : "movie");
+  }, [searchParams]);
 
   async function handleSearch(e) {
     const q = e.target.value;
@@ -48,12 +68,12 @@ export default function LogEntry() {
     if (q.length < 2) {
       setResults([]);
       setSearching(false);
-      if (searchTimeout[0]) clearTimeout(searchTimeout[0]);
+      if (searchTimeout.current) clearTimeout(searchTimeout.current);
       return;
     }
     setSearching(true);
-    if (searchTimeout[0]) clearTimeout(searchTimeout[0]);
-    searchTimeout[0] = setTimeout(async () => {
+    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    searchTimeout.current = setTimeout(async () => {
       try {
         const data = await searchOMDB(q);
         const unique = data.filter(
@@ -136,7 +156,7 @@ export default function LogEntry() {
     try {
       setLoading(true);
       setError("");
-      await apiFetch("/entries", {
+      const created = await apiFetch("/entries", {
         method: "POST",
         body: JSON.stringify({
           title,
@@ -150,10 +170,13 @@ export default function LogEntry() {
           year,
           pov: isPOV,
           isPublic,
+          liked,
+          rewatch,
           poster,
           backdrop,
         }),
       });
+      setSavedNote(created?.removedFromWatchlist ? " · removed from your watchlist" : "");
       setSaved(true);
       setTitle("");
       setTmdbId(null);
@@ -161,7 +184,9 @@ export default function LogEntry() {
       setBackdrop("");
       setRating("");
       setReview("");
-      setDate("");
+      setDate(todayISO());
+      setLiked(false);
+      setRewatch(false);
       setGenres([]);
       setLanguage("");
       setType("movie");
@@ -608,35 +633,22 @@ export default function LogEntry() {
                 </span>
               )}
             </label>
-            <div style={{ display: "flex", gap: 4 }}>
-              {RATINGS.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRating(r === Number(rating) ? "" : r)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    fontSize: 24,
-                    cursor: "pointer",
-                    padding: "2px 3px",
-                    lineHeight: 1,
-                    transition: "color 0.1s, transform 0.1s",
-                    color: Number(rating) >= r ? "#d4af37" : "rgba(255,255,255,0.2)",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = "scale(1.15)";
-                    e.currentTarget.style.color = "#d4af37";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = "scale(1)";
-                    if (Number(rating) >= r) e.currentTarget.style.color = "#d4af37";
-                    else e.currentTarget.style.color = "rgba(255,255,255,0.2)";
-                  }}
-                >
-                  ★
-                </button>
-              ))}
+            <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+              <StarRating value={Number(rating) || 0} onChange={(v) => setRating(v || "")} size={30} label="Your rating" />
+              <button
+                type="button"
+                onClick={() => setLiked((v) => !v)}
+                aria-pressed={liked}
+                aria-label={liked ? "Unlike" : "Like"}
+                title="Like"
+                style={{ background: "none", border: 0, cursor: "pointer", fontSize: 26, lineHeight: 1, color: liked ? "#f472b6" : "rgba(255,255,255,0.25)", transition: "transform .15s, color .15s", transform: liked ? "scale(1.12)" : "none" }}
+              >
+                ♥
+              </button>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13, color: "rgba(245,240,232,0.75)" }}>
+                <input type="checkbox" checked={rewatch} onChange={(e) => setRewatch(e.target.checked)} style={{ accentColor: "#d4af37" }} />
+                ↻ I've seen this before
+              </label>
             </div>
           </div>
 
@@ -746,7 +758,7 @@ export default function LogEntry() {
                 <circle cx="8" cy="8" r="7" stroke="#4ade80" strokeWidth="1.5" />
                 <path d="M5 8l2 2 4-4" stroke="#4ade80" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              Entry saved to your journal
+              Entry saved to your diary{savedNote}
             </div>
           )}
 

@@ -330,7 +330,6 @@ function PublicFeed() {
 function GroupCard({ group, index, expanded, onToggle }) {
   const avg = group.avgRating;
   const count = group.reviews.length;
-  const stars = avg != null ? Math.round(avg * 2) / 2 : null;
   const posterUrl = group.poster || CinematicPlaceholder({ title: group.title, width: 300, height: 450 });
 
   return (

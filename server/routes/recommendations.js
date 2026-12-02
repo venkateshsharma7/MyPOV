@@ -5,14 +5,15 @@ import { textToVector } from "../services/embeddingService.js";
 import { cosineSimilarity } from "../services/similarityService.js";
 import { rerankRecommendationsWithAI } from "../services/aiRecommendationReranker.js";
 import auth from "../middleware/auth.js";
+import { BoundedMap } from "../utils/boundedMap.js";
 
 const router = express.Router();
 
 const OMDB_KEY = process.env.OMDB_KEY;
 const TMDB_KEY = process.env.TMDB_KEY || process.env.TMDB_API_KEY || "";
 const CACHE_TTL = 60 * 60 * 1000;
-const detailsCache = new Map();
-const searchCache = new Map();
+const detailsCache = new BoundedMap(500);
+const searchCache = new BoundedMap(500);
 
 const tmdb = axios.create({
   baseURL: "https://api.themoviedb.org/3",

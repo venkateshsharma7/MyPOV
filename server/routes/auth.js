@@ -11,6 +11,7 @@ import User from "../models/User.js"
 import validate from "../middleware/validate.js"
 
 import { authLimiter } from "../middleware/rateLimit.js"
+import { getSettings } from "../services/siteSettings.js"
 
 const router = express.Router()
 
@@ -85,6 +86,12 @@ validate,
 async(req,res)=>{
 
 try{
+
+if(!getSettings().allowRegistrations){
+return res.status(403).json({
+error:"New registrations are currently closed"
+})
+}
 
 const username = req.body.username.trim()
 

@@ -7,6 +7,7 @@ import User from "../models/User.js";
 import auth from "../middleware/auth.js";
 import validate from "../middleware/validate.js";
 import { actionLimiter } from "../middleware/rateLimit.js";
+import { containsRegex } from "../utils/text.js";
 
 const router = express.Router();
 
@@ -132,9 +133,9 @@ router.get(
         baseQuery.$and = [
           {
             $or: [
-              { name: { $regex: search, $options: "i" } },
-              { description: { $regex: search, $options: "i" } },
-              { fandomTags: { $regex: search, $options: "i" } },
+              { name: containsRegex(search) },
+              { description: containsRegex(search) },
+              { fandomTags: containsRegex(search) },
             ],
           },
         ];

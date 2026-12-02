@@ -251,6 +251,12 @@ function Navbar() {
                   <Link to="/log" style={navLinkClass("/log")} {...linkHoverStyle} data-path="/log">
                     Log
                   </Link>
+                  <Link to="/diary" style={navLinkClass("/diary")} {...linkHoverStyle} data-path="/diary">
+                    Diary
+                  </Link>
+                  <Link to="/watchlist" style={navLinkClass("/watchlist")} {...linkHoverStyle} data-path="/watchlist">
+                    Watchlist
+                  </Link>
                   <Link to="/dashboard" style={navLinkClass("/dashboard")} {...linkHoverStyle} data-path="/dashboard">
                     Dashboard
                   </Link>
@@ -391,6 +397,8 @@ function Navbar() {
                   <Link to="/povs" style={navLinkClass("/povs")} onClick={() => setMobileMenuOpen(false)}>POVs</Link>
                   <Link to="/spaces" style={navLinkClass("/spaces")} onClick={() => setMobileMenuOpen(false)}>Spaces</Link>
                   <Link to="/log" style={navLinkClass("/log")} onClick={() => setMobileMenuOpen(false)}>Log</Link>
+                  <Link to="/diary" style={navLinkClass("/diary")} onClick={() => setMobileMenuOpen(false)}>Diary</Link>
+                  <Link to="/watchlist" style={navLinkClass("/watchlist")} onClick={() => setMobileMenuOpen(false)}>Watchlist</Link>
                   <Link to="/dashboard" style={navLinkClass("/dashboard")} onClick={() => setMobileMenuOpen(false)}>Dashboard</Link>
                   {user?.role === "admin" && (
                     <Link to="/admin" style={navLinkClass("/admin")} onClick={() => setMobileMenuOpen(false)}>Admin</Link>
