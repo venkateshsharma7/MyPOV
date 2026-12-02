@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>MyPOV</title>
-  <rect width="64" height="64" rx="14" fill="#0b0906"/>
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#d4af37" stroke-opacity="0.35" stroke-width="2"/>
-  <text x="10" y="25" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="12" fill="#f5d142">MY</text>
-  <text x="32" y="51" text-anchor="middle" font-family="Arial Black, Impact, Arial, Helvetica, sans-serif" font-weight="900" font-size="23" letter-spacing="-1" fill="#f5d142" stroke="#0b0906" stroke-width="0.5">POV</text>
-</svg>
