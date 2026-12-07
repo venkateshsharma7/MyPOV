@@ -2,6 +2,8 @@
 
 A full-stack social platform for movie lovers: log what you watch, write your take (your "POV"), follow friends, chat in group spaces and get recommendations that learn from your own reviews.
 
+**Live:** [mypov.netlify.app](https://mypov.netlify.app/)
+
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express_5-000000?logo=express&logoColor=white)
